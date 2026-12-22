@@ -1,0 +1,213 @@
+// A stand-in for the app's bridge, so a page can be driven in a plain browser on the Vite dev
+// server (no Electron). It has one function for every declared channel, answers with plain
+// replies you can change, records every call, and can send `state:changed` like the real app.
+//
+//   await installFakeBridge(page, { settings: { demoMode: true } });
+//   await page.goto('/');
+//   await onCall(page, 'associates:clear', `() => { ...; return { ok: true, value: null }; }`);
+//   await emit(page, 'state:changed', { revision: 2 });
+//   expect(await callsTo(page, 'files:pick')).toEqual([{ kind: 'associates' }]);
+//
+// Nothing here talks to a database or a file. For the real thing, use the Electron smoke check.
+
+import type { Page } from '@playwright/test';
+import { CHANNELS } from '../../src/shared/channels';
+import { DEFAULT_EMAIL, DEFAULT_PERFORMANCE } from '../../src/shared/performanceSettings';
+import { DEFAULT_DASHBOARD } from '../../src/shared/dashboardLayout';
+import type { AppSettings } from '../../src/shared/settings';
+import type { AppSnapshot } from '../../src/shared/snapshot';
+
+export interface FakeBridgeOptions {
+  settings?: Partial<AppSettings>;
+  /** Changes to the empty snapshot: top-level fields are replaced, `counts` is merged. */
+  snapshot?: Partial<Omit<AppSnapshot, 'counts'>> & { counts?: Partial<AppSnapshot['counts']> };
+}
+
+declare global {
+  interface Window {
+    __fake?: {
+      settings: Record<string, unknown>;
+      snapshot: Record<string, unknown>;
+      calls: Array<{ name: string; input: unknown }>;
+      hooks: Record<string, (input: unknown) => unknown>;
+      emit: (name: string, payload: unknown) => void;
+    };
+  }
+}
+
+export async function installFakeBridge(page: Page, options: FakeBridgeOptions = {}) {
+  const channels = Object.values(CHANNELS).map((def) => ({ name: def.name, kind: def.kind }));
+  await page.addInitScript(
+    ({ channels: declared, options: given, performance, email, dashboard }) => {
+      const settings: Record<string, unknown> = {
+        theme: 'dark',
+        fontScale: 1,
+        demoMode: false,
+        // The same as the app's version, so "What's new" stays out of the way.
+        lastSeenVersion: '2.1.0',
+        perfOldDataAsked: false,
+        weeklyChecklistHidden: false,
+        dashboardSeenOnce: false,
+        // Off here, so a page tour does not cover the page a test is clicking. The tour tests
+        // turn it on.
+        autoTours: false,
+        toursSeen: [],
+        performance,
+        email,
+        dashboard,
+        ...given.settings,
+      };
+      const snapshot: Record<string, unknown> = {
+        revision: 1,
+        today: '2026-09-11',
+        mode: settings.demoMode ? 'demo' : 'real',
+        associates: [],
+        sources: {
+          associates: { sourceFile: '', importedAt: null },
+        },
+        tenure: {
+          records: 0,
+          sourceFile: '',
+          importedAt: null,
+          associatesWithCount: 0,
+          weekLabel: '',
+        },
+        performance: {
+          hasData: false,
+          weeks: [],
+          drivers: 0,
+          withEmail: 0,
+          thresholds: false,
+          foldersChosen: 0,
+          lastSync: null,
+          emailReady: false,
+          reportsMade: false,
+          reportsEmailed: false,
+        },
+        counts: {
+          associates: 0,
+          activeAssociates: 0,
+        },
+      };
+      const { counts, ...rest } = given.snapshot ?? {};
+      Object.assign(snapshot, rest);
+      Object.assign(snapshot.counts as object, counts ?? {});
+
+      const listeners: Record<string, Array<(payload: unknown) => void>> = {};
+      const fake = {
+        settings,
+        snapshot,
+        calls: [] as Array<{ name: string; input: unknown }>,
+        hooks: {} as Record<string, (input: unknown) => unknown>,
+        emit: (name: string, payload: unknown) => {
+          for (const listener of listeners[name] ?? []) listener(payload);
+        },
+      };
+      window.__fake = fake;
+
+      const answer = (name: string, input: unknown): unknown => {
+        // A dropped file is kept as its name: a file cannot be read back out of the page.
+        const given = input as { file?: unknown } | undefined;
+        const recorded =
+          given && given.file instanceof File
+            ? { ...given, file: (given.file as File).name }
+            : input;
+        fake.calls.push({ name, input: recorded });
+        const hook = fake.hooks[name];
+        if (hook) return hook(input);
+        switch (name) {
+          case 'app:get-version':
+            return { ok: true, value: '2.1.0' };
+          case 'settings:get':
+            return { ok: true, value: { ...settings } };
+          case 'settings:set': {
+            // A patch of a part (the email setup) changes only the
+            // fields it names, as the app's own merge does.
+            const patch = (input ?? {}) as Record<string, unknown>;
+            for (const [key, value] of Object.entries(patch)) {
+              const now = settings[key];
+              settings[key] =
+                value &&
+                typeof value === 'object' &&
+                !Array.isArray(value) &&
+                now &&
+                typeof now === 'object'
+                  ? { ...(now as object), ...(value as object) }
+                  : value;
+            }
+            snapshot.mode = settings.demoMode ? 'demo' : 'real';
+            return { ok: true, value: { ...settings } };
+          }
+          case 'data:get-source-info':
+            return {
+              ok: true,
+              value: { mode: snapshot.mode, ok: true, reason: null, counts: {} },
+            };
+          case 'state:snapshot':
+            // A copy each time, as the real bridge hands over: a page that keeps the old object
+            // would otherwise never notice the change.
+            return { ok: true, value: structuredClone(snapshot) };
+          case 'updates:get-status':
+            return {
+              ok: true,
+              value: { state: 'idle', version: null, percent: null, message: null },
+            };
+          case 'layout:get':
+            return { ok: true, value: { order: [], widths: {} } };
+          default:
+            return { ok: true, value: null };
+        }
+      };
+
+      const calls: Record<string, unknown> = {};
+      const signals: Record<string, unknown> = {};
+      const events: Record<string, unknown> = {};
+      for (const { name, kind } of declared) {
+        if (kind === 'query' || kind === 'command') {
+          calls[name] = async (input?: unknown) => answer(name, input);
+        } else if (kind === 'signal') {
+          signals[name] = (input?: unknown) => void answer(name, input);
+        } else {
+          events[name] = (listener: (payload: unknown) => void) => {
+            (listeners[name] ??= []).push(listener);
+            return () => {
+              listeners[name] = (listeners[name] ?? []).filter((one) => one !== listener);
+            };
+          };
+        }
+      }
+      (window as unknown as { weekly: unknown }).weekly = { calls, signals, events };
+    },
+    {
+      channels,
+      options,
+      performance: DEFAULT_PERFORMANCE,
+      email: DEFAULT_EMAIL,
+      dashboard: DEFAULT_DASHBOARD,
+    },
+  );
+}
+
+/** Makes the fake answer this channel with the result of `source`, a function written as text. */
+export async function onCall(page: Page, name: string, source: string) {
+  await page.evaluate(
+    ([channel, code]) => {
+      window.__fake!.hooks[channel!] = (0, eval)(code!) as (input: unknown) => unknown;
+    },
+    [name, source],
+  );
+}
+
+/** Sends a note from the "main process" to the page, as the real app does. */
+export async function emit(page: Page, name: string, payload: unknown) {
+  await page.evaluate(([n, p]) => window.__fake!.emit(n as string, p), [name, payload] as const);
+}
+
+/** The inputs of every call made to this channel, oldest first. */
+export async function callsTo(page: Page, name: string): Promise<unknown[]> {
+  return page.evaluate(
+    (channel) =>
+      window.__fake!.calls.filter((call) => call.name === channel).map((call) => call.input),
+    name,
+  );
+}

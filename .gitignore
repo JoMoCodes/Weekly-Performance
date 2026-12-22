@@ -1,0 +1,67 @@
+# ---------------------------------------------------------------------------
+# Real data never goes in this repo. Real exports are read from outside it.
+# The only place data files may live is packages/fixtures/, and only the
+# anonymised ones its script writes.
+# ---------------------------------------------------------------------------
+
+# Local private folder: real-names list, sources.json, scratch copies
+.private/
+
+# The old app's data folder and any other data folder
+data/
+
+# Databases, spreadsheets, CSVs and PDFs, everywhere except the fixtures
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+!packages/fixtures/**/*.csv
+!packages/fixtures/**/*.pdf
+# The old Weekly Performance App's reference outputs for the fixtures (made up)
+!scripts/parity/wpa/expected/**/*.csv
+!scripts/parity/wpa/expected/**/*.pdf
+
+# Secrets and shortcuts
+.env
+.env.*
+*.lnk
+
+# Export and download folders
+exports/
+downloads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node and build output
+node_modules/
+dist/
+out/
+release/
+coverage/
+
+# Browser test output (can hold screenshots of the practice table)
+test-results/
+playwright-report/
+*.log
+*.tsbuildinfo
+
+# Editors and operating system
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code local files
+.claude/worktrees/
+.claude/settings.local.json
