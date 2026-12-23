@@ -12,13 +12,13 @@ In the [Google Cloud console](https://console.cloud.google.com/), signed in as t
 2. In **APIs & Services > Library**, find **Gmail API** and click **Enable**.
 3. In **Google Auth Platform**, fill in the app name and a support email address. For the audience, choose **External**.
 4. Under **Data access**, add these permissions: `openid`, `.../auth/userinfo.email` and `.../auth/gmail.send`. The app asks for nothing else.
-5. Under **Clients**, create a client of the type **Desktop app**. Keep the client ID and client secret that it shows.
+5. Under **Clients**, create a client of the type **Desktop app**. Copy the client ID and client secret before you close the box: Google may not show the secret again.
 
 ## 2. Give the two values to the build
 
 **Never write them in a file in this repository.** It is public.
 
-- **On GitHub:** in the repository's **Settings > Secrets and variables > Actions**, add two repository secrets named `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The next build of the app has the button. The build's log says `Google sign-in: included`.
+- **On GitHub:** in the repository's **Settings > Secrets and variables > Actions**, add two repository secrets named `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. The next build of the app has the button. The build's log says `Google sign-in: included`, or what is wrong with the two values.
 - **On your own computer:** set environment variables with the same two names, then run `npm start`.
 
 Anyone who has the installed app can dig these two values out of it. Google knows this about desktop apps and does not rely on the secret staying secret; the sign-in is protected in another way (PKCE). They are kept out of the repository so that nobody can lift them from there and pretend to be this app.

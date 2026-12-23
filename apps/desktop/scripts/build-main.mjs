@@ -56,6 +56,17 @@ async function bundle(entry, outName) {
 await bundle('src/main/main.ts', 'main');
 await bundle('src/preload/preload.ts', 'preload');
 console.log('Built the app code (dist/main, dist/preload).');
-console.log(
-  `Google sign-in: ${process.env[GOOGLE[0]] ? 'included' : 'not included (no client ID)'}.`,
-);
+console.log(`Google sign-in: ${googleSignIn()}.`);
+
+/** What the build log says about the two values. It never prints either of them. */
+function googleSignIn() {
+  const [id, secret] = GOOGLE.map((name) => (process.env[name] ?? '').trim());
+  if (!id && !secret) return 'not included (no client ID)';
+  // The app hides the button for an ID that is not one (src/main/mail/googleAuth.ts).
+  if (!id.endsWith('.apps.googleusercontent.com')) {
+    return 'NOT INCLUDED, because GOOGLE_OAUTH_CLIENT_ID is not a Google client ID';
+  }
+  if (!secret) return 'included, but GOOGLE_OAUTH_CLIENT_SECRET is missing';
+  if (secret === id) return 'included, but the client ID was given as the secret too';
+  return 'included';
+}
