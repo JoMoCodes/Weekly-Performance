@@ -200,8 +200,9 @@ export const WEEKLY_WHERE_TO_GET: Record<WeeklyStepId, Note> = {
         text: (
           <>
             Set up email once: open <strong>Settings</strong>, go to <strong>Email</strong>, and
-            fill in the Gmail address to send from. Then make a Gmail <strong>App password</strong>{' '}
-            (not your usual password) and paste it in. The computer keeps it locked away.
+            click <strong>Sign in with Google</strong>. No such button, or it will not work? Use a
+            Gmail <strong>App password</strong> there instead (a special password, not your usual
+            one).
           </>
         ),
       },

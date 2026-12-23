@@ -1,7 +1,7 @@
 {
   "name": "@weekly/desktop",
   "productName": "Weekly Performance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Turns Amazon's weekly scorecards into a dashboard and a report for each driver.",
   "main": "dist/main/main.js",
   "private": true,

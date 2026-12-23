@@ -32,7 +32,7 @@ Home has a checklist for this, and each page has a short tour.
 
 **Where the files come from:** all nine are downloaded from Amazon's websites for delivery partners, once a week. Each card on the **Imports** tab says which file it wants, and so does **How to use**.
 
-**Emailing:** the reports go out from a Gmail address, using a Gmail **app password** (a special password just for this app). You set it up once in **Settings**, under **Email**. The password is kept sealed by the computer's own safe storage. The app never shows it again, and it never goes in a file you can read.
+**Emailing:** the reports go out from your own Gmail address. You set it up once in **Settings**, under **Email**: click **Sign in with Google** and say yes on Google's page. The app can only send email from your account; it cannot read your mail. If you can't sign in that way, use a Gmail **app password** (a special password just for this app) in the same place. Either one is kept sealed by the computer's own safe storage. It never goes in a file you can read.
 
 **Used the older Weekly Performance App?** The first time you open this one, it offers to bring the old app's data over. Click **Yes**. It never writes over data you already have.
 
@@ -42,7 +42,7 @@ Home has a checklist for this, and each page has a short tour.
 
 ## Where your data lives
 
-Everything stays **on your computer**, in `%APPDATA%\Weekly Performance\data`. Click **Open data folder** in **Settings** to see it. The app never uploads drivers or files anywhere. It only ever contacts GitHub, to check whether a newer version of the app is out, and Gmail, when you email the weekly reports.
+Everything stays **on your computer**, in `%APPDATA%\Weekly Performance\data`. Click **Open data folder** in **Settings** to see it. The app never uploads drivers or files anywhere. It only ever contacts GitHub, to check whether a newer version of the app is out, and Google, when you sign in and when you email the weekly reports.
 
 ---
 
@@ -78,6 +78,10 @@ Nothing is published by itself.
 GitHub then checks for private data, tests the app, starts it once on Windows, builds it, and publishes the release. Installed copies pick it up within a few hours, or the next time they open.
 
 Updates only work while this repository is **public**, because the app downloads updates without logging in.
+
+### Sign in with Google
+
+The button only shows in copies of the app built with a Google client ID. [docs/GOOGLE-SIGN-IN.md](docs/GOOGLE-SIGN-IN.md) says how to get one, where to put it, and what Google has to approve. Without it the app still works, with the app password only.
 
 ### Working on the code
 

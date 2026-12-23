@@ -278,7 +278,7 @@ export const TOURS: Record<string, Tour> = {
       {
         element: `${SETTINGS} [data-setting="email"]`,
         title: 'Email',
-        text: 'The address the app sends from and its app password. Set it up once to email the reports.',
+        text: 'Sign in with Google here, or use an app password. Set it up once to email the reports.',
         side: 'right',
       },
     ],

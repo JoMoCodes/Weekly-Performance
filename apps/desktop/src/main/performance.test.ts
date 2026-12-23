@@ -211,6 +211,7 @@ function makeRig(options: { settingsJson?: unknown; batch?: boolean } = {}): Rig
       transports.push(transport);
       return transport;
     },
+    google: null,
     log: (line) => logs.push(line),
   });
 
@@ -1000,10 +1001,15 @@ describe('with every fixture brought in', () => {
     expect(await rig.ok('performance:email-status')).toEqual({
       passwordSaved: false,
       canSeal: true,
+      google: { available: false, state: 'off', address: null },
     });
     expect(
       await rig.ok('performance:set-email-password', { password: 'abcd efgh ijkl mnop' }),
-    ).toEqual({ passwordSaved: true, canSeal: true });
+    ).toEqual({
+      passwordSaved: true,
+      canSeal: true,
+      google: { available: false, state: 'off', address: null },
+    });
     const onDisk = readFileSync(rig.settingsPath, 'utf8');
     expect(onDisk).not.toContain('abcdefghijklmnop');
     expect(onDisk).toContain('emailPasswordSealed');
@@ -1150,6 +1156,7 @@ describe('with every fixture brought in', () => {
     expect(await rig.ok('performance:set-email-password', { password: '' })).toEqual({
       passwordSaved: false,
       canSeal: true,
+      google: { available: false, state: 'off', address: null },
     });
     expect(readFileSync(rig.settingsPath, 'utf8')).toContain('"emailPasswordSealed": null');
   });
@@ -1177,7 +1184,12 @@ describe('the settings file', () => {
     });
     const got = await rig.ok<Record<string, unknown>>('settings:get');
     expect(got.theme).toBe('light');
-    for (const key of ['performanceFolders', 'emailPasswordSealed', 'performanceFlags']) {
+    for (const key of [
+      'performanceFolders',
+      'emailPasswordSealed',
+      'googleSignIn',
+      'performanceFlags',
+    ]) {
       expect(got, key).not.toHaveProperty(key);
     }
     expect(JSON.stringify(got)).not.toContain('fixtures');
@@ -1192,6 +1204,7 @@ describe('the settings file', () => {
     expect(await rig.ok('performance:email-status')).toEqual({
       passwordSaved: true,
       canSeal: true,
+      google: { available: false, state: 'off', address: null },
     });
     expect((await snapshot(rig)).performance).toMatchObject({
       foldersChosen: 1,

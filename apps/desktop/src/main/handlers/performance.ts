@@ -114,6 +114,12 @@ export const performanceHandlers: HandlersFor<typeof performanceChannels> = {
   'performance:email-test': ({ to }, ctx) => ctx.services.performance.emailTest(to),
   'performance:set-email-password': ({ password }, ctx) =>
     ctx.services.performance.setEmailPassword(password),
+  'performance:google-sign-in': (_input, ctx) => ctx.services.performance.googleSignIn(),
+  'performance:google-cancel': (_input, ctx) => {
+    ctx.services.performance.googleCancel();
+    return null;
+  },
+  'performance:google-sign-out': (_input, ctx) => ctx.services.performance.googleSignOut(),
   'performance:choose-snapshot-photo': (_input, ctx) =>
     ctx.services.performance.chooseSnapshotPhoto(),
   'performance:clear-snapshot-photo': (_input, ctx) =>

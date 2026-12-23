@@ -13,6 +13,18 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+// Google sign-in: the app's registration with Google is written into the built app from these two
+// variables (repository secrets on GitHub, see docs/GOOGLE-SIGN-IN.md). Without them the app is
+// built all the same, and only offers the app password.
+const GOOGLE = ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET'];
+const define = Object.fromEntries(
+  GOOGLE.filter((name) => process.env[name]).map((name) => [
+    `process.env.${name}`,
+    JSON.stringify(process.env[name]),
+  ]),
+);
+
 const OUTSIDE = ['electron', 'better-sqlite3', 'electron-updater', 'nodemailer'];
 // pdfjs-dist is loaded by sub-path (pdfjs-dist/legacy/build/pdf.mjs), so it is matched by prefix.
 const OUTSIDE_PATTERNS = [/^pdfjs-dist(\/|$)/];
@@ -23,6 +35,7 @@ async function bundle(entry, outName) {
     configFile: false,
     logLevel: 'warn',
     publicDir: false,
+    define,
     resolve: { conditions: ['node'] },
     ssr: { noExternal: [/^@weekly\//], external: [...OUTSIDE, 'pdfjs-dist'] },
     build: {
@@ -43,3 +56,6 @@ async function bundle(entry, outName) {
 await bundle('src/main/main.ts', 'main');
 await bundle('src/preload/preload.ts', 'preload');
 console.log('Built the app code (dist/main, dist/preload).');
+console.log(
+  `Google sign-in: ${process.env[GOOGLE[0]] ? 'included' : 'not included (no client ID)'}.`,
+);

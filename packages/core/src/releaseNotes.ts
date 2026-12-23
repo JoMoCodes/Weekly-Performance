@@ -11,6 +11,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.1.0',
+    items: [
+      'You can now sign in with Google to send the reports. Open Settings, go to Email, and click Sign in with Google.',
+      'You sign in on Google’s own page, in your web browser. The app never sees your Google password.',
+      'The app can only send email from your account. It cannot read your mail.',
+      'Already using an app password? It still works, and nothing changes unless you sign in with Google.',
+    ],
+  },
+  {
     version: '1.0.0',
     items: [
       'Weekly Performance is now an app of its own. It is the weekly scorecards part of Loadout Builder, without the rosters, vans and route sheets.',

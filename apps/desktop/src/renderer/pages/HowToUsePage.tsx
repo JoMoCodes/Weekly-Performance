@@ -115,8 +115,13 @@ function problems(goTo: (id: PageId) => void): Problem[] {
       answer: (
         <ul>
           <li>
-            Open {go('settings', 'Settings')} and look under <strong>Email</strong>. The send-from
-            address must be filled in, and the app password must say <strong>Saved</strong>.
+            Open {go('settings', 'Settings')} and look under <strong>Email</strong>. It should say
+            you are signed in with Google. If it says Google signed the app out, click{' '}
+            <strong>Sign in with Google</strong> again.
+          </li>
+          <li>
+            Using an app password instead? The send-from address must be filled in, and the app
+            password must say <strong>Saved</strong>.
           </li>
           <li>
             The app password is a special Gmail password, not your usual one. If you changed your
@@ -299,8 +304,24 @@ export function HowToUsePage({
           <h3>Email setup</h3>
           <ol className="help-steps">
             <li>
-              The reports are sent from a Gmail address. Gmail needs an{' '}
-              <strong>App password</strong> for this: a special password, not your usual one.
+              The reports are sent from your own Gmail address. In {go('settings', 'Settings')},
+              under <strong>Email</strong>, click <strong>Sign in with Google</strong>.
+            </li>
+            <li>
+              Your web browser opens. Pick your account and say yes to letting the app send email.
+              Then go back to the app. The app never sees your Google password, and it cannot read
+              your mail.
+            </li>
+            <li>
+              Click <strong>Send test email</strong> to check it works.
+            </li>
+          </ol>
+
+          <h3>If you cannot sign in with Google</h3>
+          <ol className="help-steps">
+            <li>
+              Use an <strong>App password</strong> instead: a special Gmail password, not your usual
+              one. It is in the same place, under <strong>Use an app password instead</strong>.
             </li>
             <li>
               Sign in to your Google Account. Turn on <strong>2-Step Verification</strong>. Then

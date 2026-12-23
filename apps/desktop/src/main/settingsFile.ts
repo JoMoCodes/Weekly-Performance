@@ -1,13 +1,14 @@
 // The app's one settings file (settings.json in the app's data folder). It holds the settings a
 // page can see and change (AppSettings), and next to them a few things only the main process
 // keeps: the folders each kind of weekly export is brought in from, the email app password
-// (sealed by the computer), and whether reports were ever made or emailed. A page never
+// and Google sign-in (sealed by the computer), and whether reports were ever made or emailed. A page never
 // receives these: `settings:get` answers AppSettings only, and saving AppSettings keeps them.
 
 import { isAbsolute } from 'node:path';
 import { PERF_KINDS, type PerfKind } from '../shared/performance';
 import { DEFAULT_SETTINGS, mergeSettings, type AppSettings } from '../shared/settings';
 import { readJson, writeJson } from './jsonFile';
+import { isEmail } from './mail/address';
 
 /** What only the main process keeps in the settings file. */
 export interface MainOnlySettings {
@@ -19,6 +20,11 @@ export interface MainOnlySettings {
   performanceFolders: Partial<Record<PerfKind, string>>;
   /** The email app password, sealed by the computer's safe storage, as base64. */
   emailPasswordSealed: string | null;
+  /**
+   * The Google account emails are sent through, or null when nobody signed in. The sign-in is
+   * sealed like the password; it is null when Google ended it and the person must sign in again.
+   */
+  googleSignIn: { address: string; tokenSealed: string | null } | null;
   /** Reports have been made / emailed from the real data at least once (checklist steps). */
   performanceFlags: { reportsMade: boolean; reportsEmailed: boolean };
   /** The photo behind the Weekly Snapshot pages (a JPEG or PNG on this computer), or null. */
@@ -28,6 +34,7 @@ export interface MainOnlySettings {
 export const MAIN_ONLY_KEYS = [
   'performanceFolders',
   'emailPasswordSealed',
+  'googleSignIn',
   'performanceFlags',
   'snapshotPhoto',
 ] as const satisfies readonly (keyof MainOnlySettings)[];
@@ -36,6 +43,7 @@ export function emptyMainOnly(): MainOnlySettings {
   return {
     performanceFolders: {},
     emailPasswordSealed: null,
+    googleSignIn: null,
     performanceFlags: { reportsMade: false, reportsEmailed: false },
   };
 }
@@ -64,6 +72,14 @@ export function readMainOnly(raw: unknown): MainOnlySettings {
   }
   if (typeof input.emailPasswordSealed === 'string' && BASE64.test(input.emailPasswordSealed)) {
     out.emailPasswordSealed = input.emailPasswordSealed;
+  }
+  const google = record(input.googleSignIn);
+  if (google && typeof google.address === 'string' && google.address.length <= 320) {
+    if (isEmail(google.address)) {
+      const sealed = google.tokenSealed;
+      const good = typeof sealed === 'string' && BASE64.test(sealed);
+      out.googleSignIn = { address: google.address, tokenSealed: good ? sealed : null };
+    }
   }
   const flags = record(input.performanceFlags);
   if (flags) {
