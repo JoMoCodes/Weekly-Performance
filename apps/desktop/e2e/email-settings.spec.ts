@@ -144,3 +144,90 @@ test('the weekly reports’ subject and message are not in Settings any more', a
   await expect(page.getByTestId('perf-email-subject')).toHaveCount(0);
   await expect(section(page)).not.toContainText('Subject');
 });
+
+const withGoogle = (state: string, passwordSaved = false) => ({
+  passwordSaved,
+  canSeal: true,
+  google: { available: true, state, address: state === 'off' ? null : 'dispatch@example.com' },
+});
+
+test('Sign in with Google comes first, and the app password is folded away as the backup', async ({
+  page,
+}) => {
+  await openPerformance(page, {
+    page: 'settings',
+    answers: { 'performance:email-status': withGoogle('off') },
+  });
+  await expect(page.getByTestId('google-start')).toHaveText('Sign in with Google');
+  await expect(page.getByTestId('email-from')).toBeHidden();
+  await page.getByText('Use an app password instead').click();
+  await expect(page.getByTestId('email-from')).toBeVisible();
+  await expect(page.getByTestId('email-password')).toBeVisible();
+
+  // While the person is in their browser the page waits, and they can give up.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __fake: { hooks: Record<string, (input: unknown) => unknown> };
+      __finish: (value: unknown) => void;
+    };
+    w.__fake.hooks['performance:google-sign-in'] = () =>
+      new Promise((resolve) => (w.__finish = resolve));
+  });
+  const finish = (value: unknown) =>
+    page.evaluate(
+      (given) =>
+        (window as unknown as { __finish: (v: unknown) => void }).__finish({
+          ok: true,
+          value: given,
+        }),
+      value,
+    );
+  await page.getByTestId('google-start').click();
+  await expect(page.getByTestId('google-waiting')).toContainText('Finish signing in there');
+  await expect(page.getByTestId('google-start')).toBeDisabled();
+  await page.getByTestId('google-cancel').click();
+  expect(await callsTo(page, 'performance:google-cancel')).toHaveLength(1);
+  await finish({ status: withGoogle('off'), problem: null });
+  await expect(page.getByTestId('google-waiting')).toHaveCount(0);
+  await expect(page.getByTestId('google-problem')).toHaveCount(0);
+
+  await page.getByTestId('google-start').click();
+  await finish({ status: withGoogle('signed-in'), problem: null });
+  await expect(page.getByTestId('google-status')).toContainText('dispatch@example.com');
+  await expect(page.getByTestId('google-start')).toHaveCount(0);
+  await expect(page.getByTestId('email-backup-unused')).toBeVisible();
+
+  await onCall(
+    page,
+    'performance:google-sign-out',
+    `() => ({ ok: true, value: ${JSON.stringify(withGoogle('off'))} })`,
+  );
+  await page.getByTestId('google-sign-out').click();
+  await expect(page.getByTestId('google-start')).toBeEnabled();
+});
+
+test('a sign-in that Google ended says so and offers the button again', async ({ page }) => {
+  await openPerformance(page, {
+    page: 'settings',
+    answers: { 'performance:email-status': withGoogle('expired', true) },
+  });
+  await expect(page.getByTestId('google-status')).toContainText('Google has signed the app out');
+  await expect(page.getByTestId('google-start')).toBeEnabled();
+  await onCall(
+    page,
+    'performance:google-sign-in',
+    `() => ({ ok: true, value: { status: ${JSON.stringify(withGoogle('expired', true))}, problem: 'Google sign-in was turned down, so nothing was changed.' } })`,
+  );
+  await page.getByTestId('google-start').click();
+  await expect(page.getByTestId('google-problem')).toContainText('turned down');
+});
+
+test('someone already using an app password still sees it open', async ({ page }) => {
+  await openPerformance(page, {
+    page: 'settings',
+    answers: { 'performance:email-status': withGoogle('off', true) },
+  });
+  await expect(page.getByTestId('google-start')).toBeVisible();
+  await expect(page.getByTestId('email-password-status')).toContainText('Saved.');
+  await expect(page.getByTestId('email-from')).toBeVisible();
+});

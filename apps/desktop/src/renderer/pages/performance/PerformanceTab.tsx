@@ -414,7 +414,7 @@ export function PerformanceTab({
       const open = await ask<boolean>((done) => (
         <ConfirmDialog
           title="Email is not set up yet"
-          body="Before the app can email reports, it needs the email address to send from and its app password. Both go in Settings, under Email."
+          body="Before the app can email reports, it needs a Gmail account to send from. Set it up in Settings, under Email."
           confirmLabel="Open Settings"
           cancelLabel="Not now"
           onDone={done}

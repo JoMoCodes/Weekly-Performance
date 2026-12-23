@@ -123,6 +123,10 @@ jobs:
       # The .exe files are only made where someone downloads them: a push to main, or a
       # build started by hand from the Actions page. Pull requests skip them.
       MAKE_INSTALLER: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+      # The app's registration with Google, for Sign in with Google (docs/GOOGLE-SIGN-IN.md).
+      # Without these secrets the app is still built, and only offers the app password.
+      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v5
 

@@ -1,6 +1,6 @@
 // The "Email" part of the Settings page: the app's one email setup, used by the weekly
-// reports. The address and server, the
-// app password (kept locked by the main process, never shown) and a test email. The subject and
+// reports. Sign in with Google comes first; the email server and app password (kept locked by the
+// main process, never shown) are the backup, folded away once Google is offered. Then a test email. The subject and
 // message of the weekly reports stay in the Weekly performance part: they are the reports' own.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -10,6 +10,7 @@ import type { SettingsPatch } from '../../../shared/settings';
 import { call, explain } from '../../lib/channels';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
+import { GoogleSignIn } from './GoogleSignIn';
 
 /** The fields of the email account (the rest of EmailSettings belongs to the weekly reports). */
 const ACCOUNT_FIELDS = [
@@ -19,6 +20,13 @@ const ACCOUNT_FIELDS = [
   'username',
   'smtpHost',
 ] as const satisfies readonly (keyof EmailSettings)[];
+
+/** Shown if the app cannot say how email is set up: the app password part always works. */
+const UNKNOWN_STATUS: EmailStatus = {
+  passwordSaved: false,
+  canSeal: true,
+  google: { available: false, state: 'off', address: null },
+};
 
 type AccountField = (typeof ACCOUNT_FIELDS)[number];
 type Account = Pick<EmailSettings, AccountField>;
@@ -61,11 +69,13 @@ export function EmailSettingsSection({
   const [testTo, setTestTo] = useState(saved.fromAddress);
   const [testNote, setTestNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  /** The app password part, once the person opened or closed it themselves. */
+  const [backupOpen, setBackupOpen] = useState<boolean | null>(null);
 
   useEffect(() => {
     let off = false;
     void call('performance:email-status').then((reply) => {
-      if (!off && reply.ok) setStatus(reply.value ?? null);
+      if (!off) setStatus((reply.ok && reply.value) || UNKNOWN_STATUS);
     });
     return () => {
       off = true;
@@ -155,23 +165,27 @@ export function EmailSettingsSection({
       </p>
     ) : null;
 
+  const google = status?.google ?? UNKNOWN_STATUS.google;
+  const usingGoogle = google.state !== 'off';
+  // Without Google the app password is the only way, so it is not folded away.
+  const showBackup =
+    backupOpen ?? (status !== null && !usingGoogle && (!google.available || status.passwordSaved));
+
   return (
     <div className="settings-group card" data-setting="email">
       <h2>Email</h2>
-      <p className="hint mb-3">
-        The weekly reports are sent from a Gmail address. To let the app send from it, Gmail needs
-        an app password (not your usual password): sign in to your Google Account, turn on 2-Step
-        Verification, then search for <strong>App passwords</strong>, make one for “Weekly
-        Performance”, and paste the 16 letters below.
-      </p>
+      <p className="hint mb-3">The weekly reports are sent from your own Gmail address.</p>
+      {google.available || usingGoogle ? (
+        <GoogleSignIn
+          google={google}
+          onStatus={(next) => {
+            setStatus(next);
+            setTestNote(null);
+          }}
+        />
+      ) : null}
+
       <div className="grid gap-x-4 md:grid-cols-2">
-        <Field label="Send from (email address)">
-          <Input
-            value={account.fromAddress}
-            onChange={(event) => set('fromAddress', event.target.value)}
-            data-testid="email-from"
-          />
-        </Field>
         <Field label="Name people see it from" hint="Leave empty to show the email address.">
           <Input
             value={account.fromName}
@@ -186,36 +200,115 @@ export function EmailSettingsSection({
             data-testid="email-bcc"
           />
         </Field>
-        <Field
-          label="User name"
-          hint="Usually the same as the send-from address. Leave empty to use it."
-        >
-          <Input
-            value={account.username}
-            onChange={(event) => set('username', event.target.value)}
-            data-testid="email-username"
-          />
-        </Field>
-        <Field label="Mail server" hint="smtp.gmail.com for Gmail.">
-          <Input
-            value={account.smtpHost}
-            onChange={(event) => set('smtpHost', event.target.value)}
-            data-testid="email-host"
-          />
-        </Field>
-        <Field label="Port" hint="587 for Gmail.">
-          <Input
-            value={port}
-            inputMode="numeric"
-            onChange={(event) => {
-              setPort(event.target.value);
-              setEmailNote(null);
-            }}
-            className="w-28"
-            data-testid="email-port"
-          />
-        </Field>
       </div>
+
+      <details
+        open={showBackup}
+        // React sets `open` itself too, so only a real change is the person's.
+        onToggle={(event) => {
+          if (event.currentTarget.open !== showBackup) setBackupOpen(event.currentTarget.open);
+        }}
+        data-testid="email-backup"
+      >
+        <summary className="cursor-pointer text-base font-semibold">
+          {google.available ? 'Use an app password instead' : 'App password'}
+        </summary>
+        {usingGoogle ? (
+          <p className="hint mb-3" data-testid="email-backup-unused">
+            The app sends through Google right now. To use an app password, sign out of Google
+            above.
+          </p>
+        ) : null}
+        <p className="hint mb-3">
+          An app password is a special Gmail password, not your usual one. Sign in to your Google
+          Account, turn on 2-Step Verification, then search for <strong>App passwords</strong>, make
+          one for “Weekly Performance”, and paste the 16 letters below.
+        </p>
+        <div className="grid gap-x-4 md:grid-cols-2">
+          <Field label="Send from (email address)">
+            <Input
+              value={account.fromAddress}
+              onChange={(event) => set('fromAddress', event.target.value)}
+              data-testid="email-from"
+            />
+          </Field>
+          <Field
+            label="User name"
+            hint="Usually the same as the send-from address. Leave empty to use it."
+          >
+            <Input
+              value={account.username}
+              onChange={(event) => set('username', event.target.value)}
+              data-testid="email-username"
+            />
+          </Field>
+          <Field label="Mail server" hint="smtp.gmail.com for Gmail.">
+            <Input
+              value={account.smtpHost}
+              onChange={(event) => set('smtpHost', event.target.value)}
+              data-testid="email-host"
+            />
+          </Field>
+          <Field label="Port" hint="587 for Gmail.">
+            <Input
+              value={port}
+              inputMode="numeric"
+              onChange={(event) => {
+                setPort(event.target.value);
+                setEmailNote(null);
+              }}
+              className="w-28"
+              data-testid="email-port"
+            />
+          </Field>
+        </div>
+        <p className="m-0 text-sm" data-testid="email-password-status">
+          {status === null
+            ? 'Checking...'
+            : status.passwordSaved
+              ? 'Saved. The app keeps it locked on this computer and never shows it.'
+              : 'Not saved.'}
+        </p>
+        {status && !status.canSeal ? (
+          <p role="alert" className="problem mt-1 text-sm">
+            This computer cannot keep a password locked away, so the app will not save one.
+          </p>
+        ) : null}
+        <form
+          className="row-of-buttons mt-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (password.trim()) void savePassword(password);
+          }}
+        >
+          <label className="sr-only" htmlFor="email-password">
+            App password
+          </label>
+          <Input
+            id="email-password"
+            type="password"
+            autoComplete="off"
+            value={password}
+            placeholder="Paste the app password"
+            onChange={(event) => setPassword(event.target.value)}
+            className="w-64"
+            data-testid="email-password"
+          />
+          <Button type="submit" disabled={!password.trim()} data-testid="email-password-save">
+            Save password
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={!status?.passwordSaved}
+            onClick={() => void savePassword('')}
+            data-testid="email-password-forget"
+          >
+            Forget it
+          </Button>
+        </form>
+        {note(passwordNote, 'email-password-note')}
+      </details>
+
       <div className="row-of-buttons mt-3">
         <Button
           variant="primary"
@@ -239,53 +332,6 @@ export function EmailSettingsSection({
       </div>
       {note(emailNote, 'email-note')}
 
-      <h3 className="mt-5 mb-2 text-base font-semibold">App password</h3>
-      <p className="m-0 text-sm" data-testid="email-password-status">
-        {status === null
-          ? 'Checking...'
-          : status.passwordSaved
-            ? 'Saved. The app keeps it locked on this computer and never shows it.'
-            : 'Not saved.'}
-      </p>
-      {status && !status.canSeal ? (
-        <p role="alert" className="problem mt-1 text-sm">
-          This computer cannot keep a password locked away, so the app will not save one.
-        </p>
-      ) : null}
-      <form
-        className="row-of-buttons mt-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (password.trim()) void savePassword(password);
-        }}
-      >
-        <label className="sr-only" htmlFor="email-password">
-          App password
-        </label>
-        <Input
-          id="email-password"
-          type="password"
-          autoComplete="off"
-          value={password}
-          placeholder="Paste the app password"
-          onChange={(event) => setPassword(event.target.value)}
-          className="w-64"
-          data-testid="email-password"
-        />
-        <Button type="submit" disabled={!password.trim()} data-testid="email-password-save">
-          Save password
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={!status?.passwordSaved}
-          onClick={() => void savePassword('')}
-          data-testid="email-password-forget"
-        >
-          Forget it
-        </Button>
-      </form>
-      {note(passwordNote, 'email-password-note')}
-
       <h3 className="mt-5 mb-2 text-base font-semibold">Send a test email</h3>
       <div className="row-of-buttons">
         <label className="sr-only" htmlFor="email-test-to">
@@ -294,7 +340,7 @@ export function EmailSettingsSection({
         <Input
           id="email-test-to"
           value={testTo}
-          placeholder="Your email address"
+          placeholder={google.address ?? 'Your email address'}
           onChange={(event) => setTestTo(event.target.value)}
           className="w-64"
           data-testid="email-test-to"

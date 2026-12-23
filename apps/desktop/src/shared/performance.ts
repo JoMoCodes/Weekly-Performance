@@ -191,7 +191,7 @@ export interface PerfSnapshot {
   /** At least one folder is remembered for auto-import. */
   foldersChosen: number;
   lastSync: SyncSummary | null;
-  /** The email setup is complete (from address and saved app password). */
+  /** The email setup is complete (a Google sign-in, or a from address and app password). */
   emailReady: boolean;
   /** Reports have been made at least once. */
   reportsMade: boolean;
@@ -421,6 +421,21 @@ export interface EmailStatus {
   passwordSaved: boolean;
   /** The computer can keep a password safely (it always can on Windows). */
   canSeal: boolean;
+  google: {
+    /** This copy of the app was built with Google sign-in. */
+    available: boolean;
+    /** `expired`: someone signed in, but Google ended it and they must sign in again. */
+    state: 'off' | 'signed-in' | 'expired';
+    /** The account emails are sent from, unless the state is `off`. */
+    address: string | null;
+  };
+}
+
+/** How a Google sign-in ended. */
+export interface GoogleSignInResult {
+  status: EmailStatus;
+  /** What went wrong, in plain words; null when it worked or the person stopped it. */
+  problem: string | null;
 }
 
 /** One saved ImportedFiles ledger line is never shown; only counts are. */

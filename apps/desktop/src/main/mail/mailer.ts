@@ -4,9 +4,10 @@
 // password. One connection is opened for a whole batch and closed at the end. The transport is
 // handed in, so the tests use a stand-in and nothing goes over the network.
 
-import nodemailer from 'nodemailer';
+import nodemailer, { type SendMailOptions } from 'nodemailer';
 import type { EmailSettings } from '../../shared/performanceSettings';
 import { isEmail } from './address';
+import { GoogleProblem } from './googleProblem';
 
 export interface SmtpConfig {
   host: string;
@@ -57,6 +58,32 @@ export interface MailTransport {
 
 export type TransportFactory = (config: SmtpConfig) => MailTransport;
 
+/** A message in nodemailer's own shape. */
+export function mailOptions(message: MailMessage): SendMailOptions {
+  const to = [message.to, ...(message.moreTo ?? [])].map((one) => ({
+    name: one.name,
+    address: one.address,
+  }));
+  return {
+    from: { name: message.from.name, address: message.from.address },
+    to: to.length === 1 ? to[0] : to,
+    bcc: message.bcc || undefined,
+    subject: message.subject,
+    text: message.text,
+    ...(message.html !== undefined ? { html: message.html } : {}),
+    attachments: message.attachments?.map((a) =>
+      a.path !== undefined
+        ? { filename: a.filename, path: a.path }
+        : {
+            filename: a.filename,
+            content: Buffer.from(a.content),
+            contentType: a.contentType,
+            ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}),
+          },
+    ),
+  };
+}
+
 /** The real one: nodemailer, reusing one logged-in connection for every message. */
 export const nodemailerTransport: TransportFactory = (config) => {
   const transport = nodemailer.createTransport({
@@ -77,28 +104,7 @@ export const nodemailerTransport: TransportFactory = (config) => {
       await transport.verify();
     },
     send: async (message) => {
-      const to = [message.to, ...(message.moreTo ?? [])].map((one) => ({
-        name: one.name,
-        address: one.address,
-      }));
-      await transport.sendMail({
-        from: { name: message.from.name, address: message.from.address },
-        to: to.length === 1 ? to[0] : to,
-        bcc: message.bcc || undefined,
-        subject: message.subject,
-        text: message.text,
-        ...(message.html !== undefined ? { html: message.html } : {}),
-        attachments: message.attachments?.map((a) =>
-          a.path !== undefined
-            ? { filename: a.filename, path: a.path }
-            : {
-                filename: a.filename,
-                content: Buffer.from(a.content),
-                contentType: a.contentType,
-                ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}),
-              },
-        ),
-      });
+      await transport.sendMail(mailOptions(message));
     },
     close: () => transport.close(),
   };
@@ -113,6 +119,11 @@ export function setupProblem(email: EmailSettings, password: string | null): str
     return 'Add the email server in Settings first (for Gmail it is smtp.gmail.com).';
   }
   if (!(email.smtpPort > 0 && email.smtpPort < 65536)) return 'The mail server port is not valid.';
+  return addressProblem(email);
+}
+
+/** The first of the from and hidden copy addresses that is not one, in plain words, or null. */
+export function addressProblem(email: EmailSettings): string | null {
   const from = email.fromAddress.trim();
   if (!isEmail(from)) return `"${from}" is not a valid email address.`;
   const bcc = email.bccAddress.trim();
@@ -162,6 +173,7 @@ function responseCodeOf(error: unknown): number {
 
 /** Why connecting or logging in failed, in words a person can act on. */
 export function describeConnectProblem(error: unknown): string {
+  if (error instanceof GoogleProblem) return error.message;
   const code = codeOf(error);
   if (code === 'EAUTH' || responseCodeOf(error) === 535) {
     return (
@@ -185,6 +197,7 @@ export function describeConnectProblem(error: unknown): string {
 
 /** Why one message was not sent, in a few plain words. */
 export function describeSendProblem(error: unknown): string {
+  if (error instanceof GoogleProblem) return error.message;
   const code = codeOf(error);
   const response = responseCodeOf(error);
   if (hitDailyLimit(error)) return DAILY_LIMIT_WORDS;

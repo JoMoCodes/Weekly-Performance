@@ -19,6 +19,8 @@ import { registerAllChannels } from './handlers';
 import type { HandlerContext, Services } from './handlers';
 import { readJson, writeJson } from './jsonFile';
 import { EmailAccount } from './mail/emailAccount';
+import { gmailTransport } from './mail/gmailApi';
+import { builtInClient, signInWithGoogle } from './mail/googleAuth';
 import { nodemailerTransport } from './mail/mailer';
 import { OldWpaData, usualWpaDbPath } from './performance/oldWpaData';
 import * as report from './performance/report';
@@ -445,6 +447,8 @@ function updateMainOnly(change: Parameters<SettingsFile['updateMainOnly']>[0]): 
   if (!settingsStore?.updateMainOnly(change)) log('could not save settings');
 }
 
+const googleClient = builtInClient();
+
 /** The app's email account (Settings > Email), which the weekly reports go out through. */
 const emailAccount = new EmailAccount({
   settings: () => settings.email,
@@ -452,6 +456,15 @@ const emailAccount = new EmailAccount({
   updateMainOnly,
   sealer: safeStorage,
   transport: nodemailerTransport,
+  google: googleClient && {
+    signIn: (signal) =>
+      signInWithGoogle({
+        client: googleClient,
+        openBrowser: (url) => shell.openExternal(url),
+        signal,
+      }),
+    transport: (refreshToken) => gmailTransport(googleClient, refreshToken),
+  },
   log,
 });
 

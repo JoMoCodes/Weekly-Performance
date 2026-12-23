@@ -35,6 +35,7 @@ describe('the settings file', () => {
     expect(file.getMainOnly()).toEqual({
       performanceFolders: { scorecards: ABS },
       emailPasswordSealed: 'c2VhbGVk',
+      googleSignIn: null,
       performanceFlags: { reportsMade: false, reportsEmailed: false },
     });
   });
@@ -62,13 +63,19 @@ describe('the settings file', () => {
       readMainOnly({
         performanceFolders: { scorecards: 'relative/folder', photos: ABS, cdf: 7 },
         emailPasswordSealed: 'not base64!',
+        googleSignIn: { address: 'odd', tokenSealed: 'YWJj' },
         performanceFlags: { reportsMade: 'yes' },
       }),
     ).toEqual({
       performanceFolders: {},
       emailPasswordSealed: null,
+      googleSignIn: null,
       performanceFlags: { reportsMade: false, reportsEmailed: false },
     });
+    // A Google sign-in that cannot be read is kept as one to sign in to again.
+    expect(
+      readMainOnly({ googleSignIn: { address: 'me@example.com', tokenSealed: '!' } }).googleSignIn,
+    ).toEqual({ address: 'me@example.com', tokenSealed: null });
     expect(readMainOnly(null).performanceFolders).toEqual({});
   });
 });

@@ -249,7 +249,12 @@ export async function openPerformance(page: Page, options: OpenPerformance = {})
       hooks['performance:thresholds'] = () => ok(w.__perf.thresholds);
       hooks['performance:import-cards'] = () => ok(w.__perf.cards);
       hooks['performance:safety-events'] = () => ok(w.__perf.safety);
-      hooks['performance:email-status'] = () => ok({ passwordSaved: false, canSeal: true });
+      hooks['performance:email-status'] = () =>
+        ok({
+          passwordSaved: false,
+          canSeal: true,
+          google: { available: false, state: 'off', address: null },
+        });
       for (const [name, value] of Object.entries(answers)) hooks[name] = () => ok(value);
       hooks['performance:report-html'] = (input) => {
         const ask = input as { transporterId: string | null };

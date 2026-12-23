@@ -23,6 +23,7 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
+const { GoogleProblem } = await import('./googleProblem');
 const {
   describeConnectProblem,
   describeSendProblem,
@@ -76,6 +77,15 @@ describe('what went wrong, in plain words', () => {
     expect(describeConnectProblem({ code: 'ETLS' })).toMatch(/server and port in Settings/);
     expect(describeConnectProblem({ code: 'ETIMEDOUT' })).toMatch(/did not answer in time/);
     expect(describeConnectProblem(new Error('odd'))).toMatch(/Check the email settings/);
+  });
+});
+
+describe('Google’s problems', () => {
+  it('are passed on in their own plain words', () => {
+    const over = new GoogleProblem('signed-out');
+    expect(describeConnectProblem(over)).toMatch(/sign in with Google again/);
+    expect(describeSendProblem(over)).toBe(describeConnectProblem(over));
+    expect(describeSendProblem(new GoogleProblem('bad-address'))).toMatch(/refused this address/);
   });
 });
 

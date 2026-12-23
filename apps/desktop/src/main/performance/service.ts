@@ -22,6 +22,7 @@ import type {
   CheckFileOutcome,
   EmailOutcome,
   EmailStatus,
+  GoogleSignInResult,
   GenerateOutcome,
   PerfImportSummary,
   PerfKind,
@@ -705,6 +706,18 @@ export class PerfService {
 
   setEmailPassword(password: string): EmailStatus {
     return this.deps.account.setPassword(password);
+  }
+
+  googleSignIn(): Promise<GoogleSignInResult> {
+    return this.deps.account.signInWithGoogle();
+  }
+
+  googleCancel(): void {
+    this.deps.account.cancelGoogleSignIn();
+  }
+
+  googleSignOut(): EmailStatus {
+    return this.deps.account.signOutOfGoogle();
   }
 
   emailTest(to: string | undefined): Promise<{ sent: boolean; problem: string | null }> {

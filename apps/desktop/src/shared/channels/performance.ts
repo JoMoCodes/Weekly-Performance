@@ -10,6 +10,7 @@ import type {
   CheckFileOutcome,
   EmailOutcome,
   EmailStatus,
+  GoogleSignInResult,
   GenerateOutcome,
   PerfComplianceRow,
   PerfDashboardView,
@@ -204,6 +205,15 @@ export const performanceChannels = [
     result: as<EmailStatus>(),
     quiet: true,
   }),
+  /** Opens Google's sign-in page in the browser, and answers when the person has finished there. */
+  defineCommand('performance:google-sign-in', {
+    input: nothing,
+    result: as<GoogleSignInResult>(),
+  }),
+  /** Stops waiting for that sign-in. */
+  defineCommand('performance:google-cancel', { input: nothing, result: as<null>(), quiet: true }),
+  /** Forgets the Google sign-in on this computer. */
+  defineCommand('performance:google-sign-out', { input: nothing, result: as<EmailStatus>() }),
   /** Opens the file window for a JPEG or PNG and keeps it as the snapshot's header photo. Null when closed. */
   defineCommand('performance:choose-snapshot-photo', {
     input: nothing,
